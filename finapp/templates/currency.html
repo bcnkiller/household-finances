@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Currency</h1>
+{% if msg %}<div class="ok">{{ msg }}</div>{% endif %}
+<p class="muted">Everything is reported in {{ base }} (set <code>FINAPP_BASE_CURRENCY</code> to change). Each amount is converted with the latest rate on or before its date.
+Currencies in use: {{ used|join(', ') or 'none yet' }}.</p>
+<div class="grid">
+<form method="post" action="/currency/fetch" class="card"><h2>Fetch monthly rates</h2>
+  <p class="muted">Downloads European Central Bank reference rates from frankfurter.app. Only currency codes are sent.</p>
+  <button>Fetch rates</button></form>
+<form method="post" action="/currency" class="card"><h2>Add a rate by hand</h2><div class="row">
+  <label>From date<input type="date" name="date" required></label>
+  <label>Currency<input name="currency" required size="4" placeholder="EUR"></label>
+  <label>1 unit = ? {{ base }}<input name="rate" required size="8" placeholder="0.85"></label>
+  <button>Save</button></div></form>
+</div>
+<div class="card"><table><tr><th>From</th><th>Currency</th><th class="num">Rate (in {{ base }})</th></tr>
+{% for r in rates %}<tr><td>{{ r.date }}</td><td>{{ r.currency }}</td><td class="num">{{ '%.4f'|format(r.rate) }}</td></tr>
+{% else %}<tr><td colspan="3" class="muted">No rates yet.</td></tr>{% endfor %}</table></div>
+{% endblock %}

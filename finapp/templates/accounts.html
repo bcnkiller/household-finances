@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Accounts &amp; pensions</h1>
+{% if missing %}<div class="warn">No exchange rate for {{ missing|join(', ') }} yet. <a href="/currency">Add or fetch rates</a>.</div>{% endif %}
+<div class="card">
+<table>
+  <tr><th>Account</th><th>Institution</th><th>Type</th><th>Owner</th><th class="num">Value</th><th class="num">In {{ base }}</th><th>As of</th><th></th></tr>
+  {% for w in worth %}{% set a = w.account %}
+  <tr><td><a href="/transactions?account={{ a.id }}">{{ a.name }}</a></td><td>{{ a.institution }} <span class="muted">{{ a.country }}</span></td>
+    <td>{{ a.kind|kind }}</td><td>{{ a.owner }}</td>
+    <td class="num">{{ w.native|money(a.currency) }}</td><td class="num">{{ w.base|money(base) }}</td>
+    <td class="muted">{{ w.as_of }} · {{ w.source }}</td>
+    <td><form method="post" action="/accounts/{{ a.id }}/archive" class="inline"><button class="link">archive</button></form></td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No accounts yet.</td></tr>{% endfor %}
+</table>
+<p class="muted">Value comes from the newest balance snapshot if there is one, otherwise from the sum of imported transactions.
+For current accounts, add a snapshot now and then so the total matches your bank.</p>
+</div>
+
+<div class="grid">
+<form method="post" action="/accounts" class="card">
+  <h2>Add an account</h2>
+  <div class="row">
+    <label>Name<input name="name" required placeholder="HSBC current"></label>
+    <label>Institution<input name="institution" required placeholder="HSBC"></label>
+    <label>Country<select name="country"><option>GB</option><option>CA</option><option>PT</option><option>ES</option><option>US</option></select></label>
+    <label>Currency<select name="currency"><option>GBP</option><option>CAD</option><option>EUR</option><option>USD</option></select></label>
+    <label>Type<select name="kind"><option value="current">Current</option><option value="savings">Savings</option>
+      <option value="credit_card">Credit card</option><option value="isa">ISA</option><option value="investment">Investment</option>
+      <option value="pension">Pension</option><option value="loan">Loan / mortgage</option></select></label>
+    <label>Owner<input name="owner" value="joint" size="8"></label>
+    <button>Add</button>
+  </div>
+</form>
+
+<form method="post" action="/balances" class="card">
+  <h2>Record a balance (pensions, ISA, investments)</h2>
+  <div class="row">
+    <label>Account<select name="account_id">{% for w in worth %}<option value="{{ w.account.id }}">{{ w.account.name }}</option>{% endfor %}</select></label>
+    <label>Date<input type="date" name="date" required></label>
+    <label>Value<input name="amount" required placeholder="12345.67" size="10"></label>
+    <label>Note<input name="note" size="10"></label>
+    <button>Save</button>
+  </div>
+</form>
+</div>
+
+<div class="card">
+  <h2>Recent balance snapshots</h2>
+  <table><tr><th>Date</th><th>Account</th><th class="num">Value</th><th>Note</th><th></th></tr>
+  {% for s in snaps %}<tr><td>{{ s.date }}</td><td>{{ s.acct }}</td><td class="num">{{ s.amount_minor|money(s.currency) }}</td><td class="muted">{{ s.note or '' }}</td>
+    <td><form method="post" action="/balances/{{ s.id }}/delete" class="inline"><button class="link">delete</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">None yet.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

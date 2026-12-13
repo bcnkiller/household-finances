@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Transactions</h1>
+<form method="get" class="card row">
+  <label>Account<select name="account"><option value="0">All</option>
+    {% for a in accounts %}<option value="{{ a.id }}" {{ 'selected' if a.id == f.account }}>{{ a.name }}</option>{% endfor %}</select></label>
+  <label>Month<input type="month" name="month" value="{{ f.month }}"></label>
+  <label>Category<select name="category"><option value="">All</option>
+    <option value="none" {{ 'selected' if f.category == 'none' }}>Uncategorised</option>
+    {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id|string == f.category }}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label>Search<input name="q" value="{{ f.q }}" placeholder="description"></label>
+  <button>Filter</button>
+</form>
+<div class="card">
+<table>
+  <tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Amount</th><th>Category</th></tr>
+  {% for t in rows %}
+  <tr>
+    <td>{{ t.date }}</td><td class="muted">{{ t.acct }}</td><td>{{ t.description }}</td>
+    <td class="num {{ 'neg' if t.amount_minor < 0 else 'pos' }}">{{ t.amount_minor|money(t.currency) }}</td>
+    <td>
+      <form method="post" action="/transactions/{{ t.id }}/category" class="row" style="flex-wrap:nowrap">
+        <input type="hidden" name="next" value="{{ request.url.path }}?{{ request.url.query }}">
+        <select name="category_id" onchange="this.form.submit()">
+          <option value="">— uncategorised —</option>
+          {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.category_id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <details style="display:inline"><summary>rule</summary>
+          <input name="rule" placeholder="text to match, e.g. TESCO" size="14"><button>Save</button>
+        </details>
+      </form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No transactions yet. <a href="/import">Import a statement</a>.</td></tr>{% endfor %}
+</table>
+{% if rows|length == 1000 %}<p class="muted">Showing the newest 1,000. Narrow the filter to see more.</p>{% endif %}
+</div>
+{% endblock %}

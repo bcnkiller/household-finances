@@ -1,0 +1,9 @@
+Consultar saldos e movimentos à ordem
+Conta;0000000000000
+Data de início;01-11-2026
+
+Data mov.;Data valor;Descrição;Débito;Crédito;Saldo contabilístico;Saldo disponível
+02-11-2026;02-11-2026;COMPRA PINGO DOCE LISBOA;45,30;;1.954,70;1.954,70
+10-11-2026;10-11-2026;TRF ORDENADO EXEMPLO;;1.500,00;3.454,70;3.454,70
+15-11-2026;15-11-2026;PAG SERV EDP COMERCIAL;62,10;;3.392,60;3.392,60
+;;Saldo final;;;3.392,60;

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Import a statement</h1>
+{% if error %}<div class="warn">{{ error }}</div>{% endif %}
+{% if result %}<div class="ok">Imported with “{{ result.importer }}”: {{ result.new }} new transactions,
+  {{ result.duplicates }} already known and skipped. <a href="/transactions">Review them</a>.</div>{% endif %}
+{% if not accounts %}
+<div class="card">First <a href="/accounts">add an account</a> to import into.</div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="card row">
+  <label>Account<select name="account_id">{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }} ({{ a.currency }})</option>{% endfor %}</select></label>
+  <label>Format<select name="importer"><option value="">Detect automatically</option>
+    {% for i in importers %}<option value="{{ i.name }}">{{ i.label }}</option>{% endfor %}</select></label>
+  <label>File (CSV, OFX, QFX)<input type="file" name="file" required></label>
+  <button>Import</button>
+</form>
+<p class="muted">The file is read into the local database and not kept. Importing the same or an overlapping statement again is safe: known transactions are skipped.</p>
+{% endif %}
+<div class="card">
+  <h2>Recent imports</h2>
+  <table><tr><th>When</th><th>Account</th><th>File</th><th>Format</th><th class="num">New / total</th><th></th></tr>
+  {% for i in history %}<tr><td>{{ i.imported_at }}</td><td>{{ i.acct }}</td><td>{{ i.filename }}</td><td class="muted">{{ i.importer }}</td>
+    <td class="num">{{ i.rows_new }} / {{ i.rows_total }}</td>
+    <td><form method="post" action="/imports/{{ i.id }}/undo" class="inline"><button class="link">undo</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing imported yet.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

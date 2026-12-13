@@ -1,0 +1,27 @@
+# --- Personal data: NEVER commit ---
+data/
+*.db
+*.db-*
+*.sqlite*
+statements/
+samples/
+private/
+*.ofx
+*.qfx
+*.qbo
+*.csv
+*.xls
+*.xlsx
+*.pdf
+!tests/fixtures/**
+.env
+.env.*
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/

@@ -1,0 +1,4 @@
+"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"
+Chequing,00000-0000000,11/2/2026,,"LOBLAWS #000","",-82.15,
+Chequing,00000-0000000,11/15/2026,,"PAYROLL DEPOSIT","EXAMPLE CORP",2100.00,
+Chequing,00000-0000000,11/20/2026,,"AMAZON.COM","",,-19.99

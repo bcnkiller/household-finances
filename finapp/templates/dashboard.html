@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row" style="justify-content:space-between; margin-bottom:16px">
+  <h1 style="margin:0">Dashboard</h1>
+  <form method="get" class="row">
+    <label>Whose accounts
+      <select name="owner" onchange="this.form.submit()">
+        <option value="">Household (all)</option>
+        {% for o in owners %}<option {{ 'selected' if o == owner }}>{{ o }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+{% if missing %}
+<div class="warn">No exchange rate for {{ missing|join(', ') }} → {{ base }} yet, so those amounts are left out of totals.
+  <a href="/currency">Add or fetch rates</a>.</div>
+{% endif %}
+
+{% if not has_data %}
+<div class="card">
+  <h2>Getting started</h2>
+  <ol>
+    <li>Add your accounts on <a href="/accounts">Accounts &amp; pensions</a> (bank accounts, ISA, pensions).</li>
+    <li>Download a statement as CSV or OFX from your bank and <a href="/import">import it</a>.</li>
+    <li>Enter pension and ISA values as balance snapshots each quarter.</li>
+  </ol>
+</div>
+{% else %}
+
+<div class="grid">
+  <div class="card tile"><div class="label">Net worth</div><div class="value">{{ total|money(base) }}</div></div>
+  {% if last %}
+  <div class="card tile"><div class="label">Income · {{ last.month }}</div><div class="value">{{ last.income|money(base) }}</div></div>
+  <div class="card tile"><div class="label">Spending · {{ last.month }}</div><div class="value">{{ last.spending|money(base) }}</div></div>
+  <div class="card tile"><div class="label">Saved · {{ last.month }}</div>
+    <div class="value {{ 'pos' if last.net >= 0 else 'neg' }}">{{ last.net|money(base) }}
+      {% if last.income %}<span class="muted" style="font-size:13px">({{ (100 * last.net / last.income)|round|int }}%)</span>{% endif %}</div></div>
+  {% endif %}
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Income vs spending by month</h2>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>Income</span><span><i style="background:var(--series-2)"></i>Spending</span></div>
+    <div class="chart"><canvas id="months"></canvas></div>
+    <details><summary>Table view</summary>
+      <table><tr><th>Month</th><th class="num">Income</th><th class="num">Spending</th><th class="num">Saved</th></tr>
+      {% for m in months|reverse %}<tr><td>{{ m.month }}</td><td class="num">{{ m.income|money(base) }}</td>
+        <td class="num">{{ m.spending|money(base) }}</td><td class="num {{ 'neg' if m.net < 0 }}">{{ m.net|money(base) }}</td></tr>{% endfor %}
+      </table></details>
+  </div>
+  <div class="card">
+    <h2>Where the money goes <span class="muted" style="font-weight:400">since {{ cat_start }}</span></h2>
+    <div class="chart"><canvas id="cats"></canvas></div>
+    <details><summary>Table view</summary>
+      <table>{% for k, v in cats %}<tr><td>{{ k }}</td><td class="num">{{ v|money(base) }}</td></tr>{% endfor %}</table>
+    </details>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Net worth over time</h2>
+    <div class="chart"><canvas id="nw"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>By type</h2>
+    <table>{% for k, v in by_kind.items() %}<tr><td>{{ k|kind }}</td><td class="num">{{ v|money(base) }}</td></tr>{% endfor %}
+    <tr><th>Total</th><th class="num">{{ total|money(base) }}</th></tr></table>
+  </div>
+</div>
+
+<script src="/static/chart.umd.min.js"></script>
+<script>
+const D = {{ chart|safe }};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => new Intl.NumberFormat(undefined, {style: 'currency', currency: '{{ base }}', maximumFractionDigits: 0}).format(v);
+Chart.defaults.color = css('--text-secondary');
+Chart.defaults.borderColor = css('--grid');
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+const common = {
+  responsive: true, maintainAspectRatio: false,
+  interaction: {mode: 'index', intersect: false},
+  plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y ?? c.parsed.x)}`}}},
+};
+new Chart(document.getElementById('months'), {
+  type: 'bar',
+  data: {labels: D.months, datasets: [
+    {label: 'Income', data: D.income, backgroundColor: css('--series-1'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18},
+    {label: 'Spending', data: D.spending, backgroundColor: css('--series-2'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18},
+  ]},
+  options: {...common, scales: {x: {grid: {display: false}}, y: {ticks: {callback: fmt}}}},
+});
+new Chart(document.getElementById('cats'), {
+  type: 'bar',
+  data: {labels: D.cats, datasets: [{label: 'Spent', data: D.catvals, backgroundColor: css('--series-1'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 16}]},
+  options: {...common, indexAxis: 'y', interaction: {mode: 'nearest', axis: 'y', intersect: false},
+            scales: {x: {ticks: {callback: fmt}}, y: {grid: {display: false}}}},
+});
+new Chart(document.getElementById('nw'), {
+  type: 'line',
+  data: {labels: D.nwMonths, datasets: [{label: 'Net worth', data: D.nw, borderColor: css('--series-1'), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.2}]},
+  options: {...common, scales: {x: {grid: {display: false}}, y: {ticks: {callback: fmt}}}},
+});
+</script>
+{% endif %}
+{% endblock %}
