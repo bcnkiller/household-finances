@@ -90,7 +90,8 @@ def _check(expected: Decimal | None, got: Decimal, what: str):
 # --------------------------------------------------------------------------- HSBC current account
 
 HSBC_TYPES = {"BP", "DD", "SO", "CR", "DR", "ATM", "OBP", "VIS", "TFR", "CHQ", ")))", "PIM", "DEP",
-              "BGC", "FPI", "FPO", "SBT", "IBP", "C/L", "CHG", "INT", "PAY", "MAE", "CPT"}
+              "BGC", "FPI", "FPO", "SBT", "IBP", "C/L", "CHG", "INT", "PAY", "MAE", "CPT", "VRP"}
+TYPE_CODE = re.compile(r"^(?:[A-Z/]{2,4}|\)\)\))$")  # any short code in the type column
 DMY_SHORT = re.compile(r"^\d{2}$")
 
 
@@ -136,7 +137,8 @@ class HSBCUKCurrentPDF(PDFImporter):
                     body = body[3:]
                 except ValueError:
                     pass
-            if body and body[0]["text"] in HSBC_TYPES and body[0]["x0"] < 135:
+            if body and body[0]["x0"] < 135 and (body[0]["text"] in HSBC_TYPES or (
+                    TYPE_CODE.match(body[0]["text"]) and body[0]["x0"] > 100 and len(body) > 1)):
                 pending = {"type": body[0]["text"], "desc": [w["text"] for w in body[1:]], "date": cur_date}
             elif pending is not None:
                 pending["desc"].extend(w["text"] for w in body)
