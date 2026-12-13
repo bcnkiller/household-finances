@@ -33,6 +33,11 @@ class Importer:
     def parse(self, data: bytes, filename: str) -> list[ParsedTxn]:
         raise NotImplementedError
 
+    def parse_checked(self, data: bytes, filename: str):
+        """Like parse(), plus a reconciliation against the statement's own totals:
+        {"ok": True|False|None, "message": str}. None means nothing to check against."""
+        return self.parse(data, filename), None
+
 
 def decode(data: bytes) -> str:
     for enc in ("utf-8-sig", "cp1252", "latin-1"):

@@ -3,7 +3,10 @@
 <h1>Import a statement</h1>
 {% if error %}<div class="warn">{{ error }}</div>{% endif %}
 {% if result %}<div class="ok">Imported with “{{ result.importer }}”: {{ result.new }} new transactions,
-  {{ result.duplicates }} already known and skipped. <a href="/transactions">Review them</a>.</div>{% endif %}
+  {{ result.duplicates }} already known and skipped. <a href="/transactions">Review them</a>.</div>
+  {% if result.check %}<div class="{{ 'warn' if result.check.ok == false else 'ok' }}">Statement check: {{ result.check.message }}
+    {% if result.check.ok == false %} Please compare with the PDF; you can undo this import below.{% endif %}</div>{% endif %}
+{% endif %}
 {% if not accounts %}
 <div class="card">First <a href="/accounts">add an account</a> to import into.</div>
 {% else %}
@@ -11,7 +14,7 @@
   <label>Account<select name="account_id">{% for a in accounts %}<option value="{{ a.id }}">{{ a.name }} ({{ a.currency }})</option>{% endfor %}</select></label>
   <label>Format<select name="importer"><option value="">Detect automatically</option>
     {% for i in importers %}<option value="{{ i.name }}">{{ i.label }}</option>{% endfor %}</select></label>
-  <label>File (CSV, OFX, QFX)<input type="file" name="file" required></label>
+  <label>File (PDF, CSV, OFX, QFX)<input type="file" name="file" required></label>
   <button>Import</button>
 </form>
 <p class="muted">The file is read into the local database and not kept. Importing the same or an overlapping statement again is safe: known transactions are skipped.</p>

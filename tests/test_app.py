@@ -132,3 +132,41 @@ def test_web_pages_render(conn):
     r = client.post("/import", data={"account_id": "3"},
                     files={"file": ("cgd.csv", (FX / "cgd.csv").read_bytes())})
     assert "3 new transactions" in r.text
+
+
+# ---------------------------------------------------------------- PDF statements (invented fixtures)
+
+@pytest.mark.parametrize("fixture,importer,n,first", [
+    ("hsbc_current.pdf", "hsbc_uk_current_pdf", 5, (date(2025, 3, 1), "-80.00", "DD EXAMPLE ENERGY")),
+    ("hsbc_card.pdf", "hsbc_uk_card_pdf", 5, (date(2025, 2, 8), "-45.20", "))) EXAMPLE GROCER SOMETOWN")),
+    ("amex.pdf", "amex_uk_pdf", 3, (date(2025, 12, 20), "50.00", "PAYMENT RECEIVED - THANK YOU")),
+    ("cgd_card.pdf", "cgd_card_pdf", 3, (date(2025, 7, 25), "150.00", "PAGAMENTO AUTOMATICO")),
+    ("cgd_account.pdf", "cgd_account_pdf", 3, (date(2026, 3, 1), "-300.00", "EXEMPLO ENERGIA")),
+])
+def test_pdf_statements(fixture, importer, n, first):
+    data = (FX / fixture).read_bytes()
+    imp = detect(data, fixture)
+    assert imp.name == importer
+    txns, check = imp.parse_checked(data, fixture)
+    assert check["ok"] is True, check
+    assert len(txns) == n
+    t = txns[0]
+    assert (t.date, t.amount, t.description) == (first[0], Decimal(first[1]), first[2])
+
+
+def test_hsbc_current_multiline_and_pages():
+    data = (FX / "hsbc_current.pdf").read_bytes()
+    txns, _ = BY_NAME["hsbc_uk_current_pdf"].parse_checked(data, "x")
+    assert txns[1].description == "BP A N Other Pocket money"
+    assert txns[2].amount == Decimal("2500.00")          # paid-in column
+    assert txns[-1].date == date(2025, 3, 10)            # second page
+
+
+def test_amex_year_rollover():
+    txns, _ = BY_NAME["amex_uk_pdf"].parse_checked((FX / "amex.pdf").read_bytes(), "x")
+    assert [t.date.year for t in txns] == [2025, 2025, 2026]
+
+
+def test_pdf_import_reports_check(conn):
+    r = ledger.import_file(conn, 1, (FX / "hsbc_card.pdf").read_bytes(), "card.pdf")
+    assert r["check"]["ok"] is True and r["new"] == 5

@@ -93,11 +93,12 @@ def import_file(conn, account_id: int, data: bytes, filename: str, importer_name
     imp = BY_NAME.get(importer_name) if importer_name else detect(data, filename)
     if imp is None:
         raise ImportError_("Couldn't recognise this file. Try choosing the format by hand.")
-    txns = imp.parse(data, filename)
-    if not txns:
+    txns, check = imp.parse_checked(data, filename)
+    if not txns and not (check and check.get("ok")):
         raise ImportError_(f"No transactions found ({imp.label}).")
     result = ingest(conn, account_id, txns, filename, imp.name, hashlib.sha256(data).hexdigest())
     result["importer"] = imp.label
+    result["check"] = check
     return result
 
 

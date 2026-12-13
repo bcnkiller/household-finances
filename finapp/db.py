@@ -110,9 +110,10 @@ DEFAULT_RULES = [
     ("BOOTS", "Health"), ("FARMACIA", "Health"),
     ("HMRC", "Taxes & fees"), ("FINANCAS", "Taxes & fees"),
     ("SALARY", "Salary"), ("PAYROLL", "Salary"), ("ORDENADO", "Salary"),
-    ("INTEREST", "Interest & dividends"), ("DIVIDEND", "Interest & dividends"),
+    ("INTEREST CHARGED", "Taxes & fees"), ("INTEREST", "Interest & dividends"), ("DIVIDEND", "Interest & dividends"),
     ("ATM", "Cash"), ("CASH", "Cash"), ("LEVANTAMENTO", "Cash"),
-    ("HSBC CREDIT CARD", "Credit card payment"), ("RBC VISA", "Credit card payment"),
+    ("HSBC CREDIT CARD", "Credit card payment"), ("PAYMENT - THANK YOU", "Credit card payment"),
+    ("PAYMENT RECEIVED - THANK YOU", "Credit card payment"), ("PAGAMENTO AUTOMATICO", "Credit card payment"), ("RBC VISA", "Credit card payment"),
     ("AJ BELL", "Savings & investments"), ("A J BELL", "Savings & investments"),
     ("ISA", "Savings & investments"),
 ]
