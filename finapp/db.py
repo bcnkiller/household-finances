@@ -97,7 +97,7 @@ DEFAULT_RULES = [
     ("M&S", "Groceries"), ("OCADO", "Groceries"), ("LOBLAWS", "Groceries"),
     ("METRO", "Groceries"), ("SOBEYS", "Groceries"), ("CONTINENTE", "Groceries"),
     ("PINGO DOCE", "Groceries"), ("INTERMARCHE", "Groceries"), ("MERCADONA", "Groceries"),
-    ("DELIVEROO", "Eating out"), ("UBER EATS", "Eating out"), ("JUST EAT", "Eating out"),
+    ("DELIVEROO", "Eating out"), ("UBER EATS", "Eating out"), ("UBER *EATS", "Eating out"), ("JUST EAT", "Eating out"),
     ("TIM HORTONS", "Eating out"), ("STARBUCKS", "Eating out"), ("PRET", "Eating out"),
     ("TFL", "Transport"), ("TRAINLINE", "Transport"), ("UBER", "Transport"),
     ("SHELL", "Transport"), ("BP ", "Transport"), ("GALP", "Transport"), ("VIA VERDE", "Transport"),
@@ -113,7 +113,7 @@ DEFAULT_RULES = [
     ("INTEREST CHARGED", "Taxes & fees"), ("INTEREST", "Interest & dividends"), ("DIVIDEND", "Interest & dividends"),
     ("ATM", "Cash"), ("CASH", "Cash"), ("LEVANTAMENTO", "Cash"),
     ("HSBC CREDIT CARD", "Credit card payment"), ("PAYMENT - THANK YOU", "Credit card payment"),
-    ("PAYMENT RECEIVED - THANK YOU", "Credit card payment"), ("PAGAMENTO AUTOMATICO", "Credit card payment"), ("RBC VISA", "Credit card payment"),
+    ("PAYMENT RECEIVED - THANK YOU", "Credit card payment"), ("HSBC BNK VSA", "Credit card payment"), ("PAGAMENTO AUTOMATICO", "Credit card payment"), ("RBC VISA", "Credit card payment"),
     ("AJ BELL", "Savings & investments"), ("A J BELL", "Savings & investments"),
     ("ISA", "Savings & investments"),
 ]

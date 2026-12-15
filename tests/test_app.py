@@ -212,3 +212,39 @@ def test_category_trend_and_pages(conn):
     for url in ["/", "/trends", "/trends/category?name=Eating%20out", "/trends/category?name=Nothing"]:
         assert client.get(url).status_code == 200
     assert "Eating out" in client.get("/trends").text
+
+
+def test_payment_type_code_is_not_a_merchant(conn):
+    rules = ledger.load_rules(conn)
+    ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM categories")}
+    cat = lambda d: ledger.categorise(d, -100, rules, type_codes=True)  # noqa: E731
+    # HSBC "BP" (bank payment) to a person is not BP fuel, nor "CR"/"TFR" lines a merchant
+    assert cat("BP A N Other Pocket money") is None
+    assert cat("CR A N Other Birthday") is None
+    assert cat("TFR A N Other") is None
+    # BP the petrol brand still matches after a card-type code, or on its own
+    assert cat("))) BP LEATHERHEAD SERVICE LEATHERHEAD") == ids["Transport"]
+    assert cat("VIS BP CONNECT WOKING") == ids["Transport"]
+    # a card statement has no type codes: "BP ..." there is the petrol brand
+    assert ledger.categorise("BP CONNECT WOKING", -100, rules) == ids["Transport"]
+    # the payee after the code is still matched, and codes that carry meaning still count
+    assert cat("DD BRITISH GAS") == ids["Utilities"]
+    assert cat("ATM CASH LONDON") == ids["Cash"]
+    assert cat("UBER *EATS 8005928996") == ids["Eating out"]
+
+
+def test_rule_may_include_the_type_code(conn):
+    hid = conn.execute("SELECT id FROM categories WHERE name='Housing'").fetchone()[0]
+    conn.execute("INSERT INTO rules(pattern, category_id, priority) VALUES ('DD MTG ', ?, 50)", (hid,))
+    conn.commit()
+    assert ledger.categorise("DD MTG LOAN 123", -100, ledger.load_rules(conn), type_codes=True) == hid
+
+
+def test_import_of_coded_statement_skips_codes(conn):
+    data = (FX / "hsbc_current.pdf").read_bytes()
+    ledger.import_file(conn, 1, data, "s.pdf", "hsbc_uk_current_pdf")
+    row = conn.execute("SELECT category_id FROM transactions WHERE description LIKE 'BP A N Other%'").fetchone()
+    assert row["category_id"] is None
+    ledger.recategorise_all(conn)
+    row = conn.execute("SELECT category_id FROM transactions WHERE description LIKE 'BP A N Other%'").fetchone()
+    assert row["category_id"] is None

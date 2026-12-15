@@ -37,10 +37,41 @@ def load_rules(conn: sqlite3.Connection):
     ).fetchall()
 
 
-def categorise(description: str, amount_minor: int, rules) -> int | None:
+# Some bank statements (HSBC UK current account) start a line with a payment-type code: "BP" bank payment,
+# "DD" direct debit, "CR" credit, ")))" contactless... These say how money moved, not who to,
+# so a rule must not match on the code alone: "BP Jane Doe" is not fuel from BP. Codes that do
+# say what a line is (ATM, INT, CHG) are left out and still match rules.
+PAYMENT_TYPE_CODES = {"BP", "OBP", "IBP", "DD", "SO", "CR", "DR", "TFR", "FPI", "FPO", "BGC",
+                      "VIS", ")))", "PIM", "DEP", "SBT", "PAY", "MAE", "CPT", "VRP", "CHQ", "C/L"}
+
+
+def _type_code_len(d: str) -> int:
+    """Length of a leading payment-type code plus its space in a normalised description, else 0."""
+    head, sep, rest = d.partition(" ")
+    return len(head) + 1 if sep and rest and head in PAYMENT_TYPE_CODES else 0
+
+
+def _rule_matches(pattern: str, d: str, code_len: int) -> bool:
+    start = d.find(pattern)
+    while start != -1:
+        if start + len(pattern) > code_len:   # reaches past the type code into the payee
+            return True
+        start = d.find(pattern, start + 1)
+    return False
+
+
+def _has_type_codes(importer: str | None) -> bool:
+    imp = BY_NAME.get(importer or "")
+    return bool(imp and imp.type_codes)
+
+
+def categorise(description: str, amount_minor: int, rules, type_codes: bool = False) -> int | None:
+    """`type_codes`: the description starts with a payment-type code (see PAYMENT_TYPE_CODES).
+    Only statements that write one set it: on a card statement "BP ..." is the petrol brand."""
     d = _normalise(description)
+    code_len = _type_code_len(d) if type_codes else 0
     for r in rules:
-        if r["pattern"].upper() in d:
+        if _rule_matches(r["pattern"].upper(), d, code_len):
             return r["category_id"]
     return None
 
@@ -49,9 +80,10 @@ def recategorise_all(conn: sqlite3.Connection) -> int:
     """Re-apply rules to every transaction a person hasn't categorised by hand."""
     rules = load_rules(conn)
     n = 0
-    for t in conn.execute("SELECT id, description, amount_minor, category_id FROM transactions "
-                          "WHERE category_locked = 0").fetchall():
-        cat = categorise(t["description"], t["amount_minor"], rules)
+    for t in conn.execute("SELECT t.id, t.description, t.amount_minor, t.category_id, i.importer "
+                          "FROM transactions t LEFT JOIN imports i ON i.id = t.import_id "
+                          "WHERE t.category_locked = 0").fetchall():
+        cat = categorise(t["description"], t["amount_minor"], rules, _has_type_codes(t["importer"]))
         if cat != t["category_id"]:
             conn.execute("UPDATE transactions SET category_id = ? WHERE id = ?", (cat, t["id"]))
             n += 1
@@ -67,6 +99,7 @@ def ingest(conn: sqlite3.Connection, account_id: int, txns: list[ParsedTxn],
     if not acct:
         raise ValueError(f"No account {account_id}")
     rules = load_rules(conn)
+    type_codes = _has_type_codes(importer)
     cur = conn.execute(
         "INSERT INTO imports(account_id, filename, importer, file_sha256, rows_total, rows_new) "
         "VALUES (?,?,?,?,?,0)", (account_id, source, importer, file_sha256, len(txns)))
@@ -81,7 +114,7 @@ def ingest(conn: sqlite3.Connection, account_id: int, txns: list[ParsedTxn],
             "INSERT OR IGNORE INTO transactions(account_id, date, amount_minor, currency, description, "
             "category_id, import_id, fingerprint) VALUES (?,?,?,?,?,?,?,?)",
             (account_id, t.date.isoformat(), minor, (t.currency or acct["currency"]).upper(),
-             t.description, categorise(t.description, minor, rules), import_id,
+             t.description, categorise(t.description, minor, rules, type_codes), import_id,
              fingerprint(t, seen[base])))
         new += res.rowcount
     conn.execute("UPDATE imports SET rows_new = ? WHERE id = ?", (new, import_id))

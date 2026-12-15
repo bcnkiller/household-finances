@@ -26,6 +26,9 @@ class ImportError_(ValueError):
 class Importer:
     name: str = ""
     label: str = ""
+    # True when descriptions start with the bank's payment-type code ("BP", "DD", "CR"...),
+    # so categorisation must not mistake the code for a merchant name.
+    type_codes: bool = False
 
     def detect(self, data: bytes, filename: str) -> bool:
         raise NotImplementedError

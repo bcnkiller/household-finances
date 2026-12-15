@@ -98,6 +98,7 @@ DMY_SHORT = re.compile(r"^\d{2}$")
 class HSBCUKCurrentPDF(PDFImporter):
     name = "hsbc_uk_current_pdf"
     label = "HSBC UK current account (PDF statement)"
+    type_codes = True
     markers = ("hsbc", "paidout", "paidin", "balancebroughtforward")
 
     def parse_checked(self, data, filename):
