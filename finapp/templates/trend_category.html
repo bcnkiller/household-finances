@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ category }} · Trends{% endblock %}
+{% block content %}
+<p style="margin:0 0 8px"><a href="/trends{{ '?owner=' ~ owner if owner }}">← All categories</a></p>
+<h1>{{ category }}</h1>
+{% if missing %}<div class="warn">No exchange rate for {{ missing|join(', ') }} → {{ base }} yet, so those amounts are left out.</div>{% endif %}
+{% if not t %}
+<div class="card"><p>No spending in this category.</p></div>
+{% else %}
+<div class="card">
+  <h2>Spending per month</h2>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>Spent</span><span><i style="background:var(--series-2); height:2px; vertical-align:3px"></i>Average of the 12 months before</span></div>
+  <div class="chart"><canvas id="m"></canvas></div>
+  <details><summary>Table view</summary>
+    <table><tr><th>Month</th><th class="num">Spent</th><th class="num">12-month average before</th></tr>
+    {% for x in t.series|reverse %}<tr><td>{{ x.month|monthname }}</td><td class="num">{{ x.spent|money(base) }}</td>
+      <td class="num muted">{{ x.avg12|money(base) }}</td></tr>{% endfor %}</table>
+  </details>
+</div>
+<div class="card">
+  <h2>Who it went to in {{ t.last_month|monthname }} <span class="muted" style="font-weight:400">against each merchant's usual month</span></h2>
+  <table><tr><th>Merchant</th><th class="num">{{ t.last_month|monthname }}</th><th class="num">Usual month</th><th class="num">Difference</th></tr>
+  {% for x in t.merchants %}<tr><td>{{ x.name }}</td><td class="num">{{ x.spent|money(base) }}</td><td class="num muted">{{ x.usual|money(base) }}</td>
+    <td class="num {{ 'up' if x.diff > 0 else 'down' if x.diff < 0 }}">{{ '+' if x.diff > 0 }}{{ x.diff|money(base) }}</td></tr>{% endfor %}
+  </table>
+  <p class="muted">Merchants are grouped by the first two words of the bank description, ignoring reference numbers.
+    <a href="/transactions">See the transactions</a>.</p>
+</div>
+<script src="/static/chart.umd.min.js"></script>
+<script>
+const D = {{ chart|safe }};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => new Intl.NumberFormat(undefined, {style: 'currency', currency: '{{ base }}', maximumFractionDigits: 0}).format(v);
+Chart.defaults.color = css('--text-secondary');
+Chart.defaults.borderColor = css('--grid');
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+new Chart(document.getElementById('m'), {
+  data: {labels: D.months, datasets: [
+    {type: 'line', label: '12-month average', data: D.avg, borderColor: css('--series-2'), borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.2, spanGaps: true},
+    {type: 'bar', label: 'Spent', data: D.spent, backgroundColor: css('--series-1'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18},
+  ]},
+  options: {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+    plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}`}}},
+    scales: {x: {grid: {display: false}}, y: {beginAtZero: true, ticks: {callback: fmt}}}},
+});
+</script>
+{% endif %}
+{% endblock %}

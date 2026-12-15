@@ -76,13 +76,58 @@ def dashboard(request: Request, owner: str = ""):
         "nwMonths": [h["month"] for h in history],
         "nw": [h["value"] / 100 for h in history],
     }
+    trend, _ = ledger.spending_trends(c, owner or None)
     by_kind: dict[str, int] = {}
     for w in worth:
         by_kind[w["account"]["kind"]] = by_kind.get(w["account"]["kind"], 0) + (w["base"] or 0)
     return render(request, "dashboard.html", months=months, last=last, total=total,
                   cats=cats[:10], cat_start=start.isoformat(), by_kind=by_kind,
-                  missing=missing, chart=json.dumps(chart), owner=owner, owners=_owners(c),
+                  missing=missing, chart=json.dumps(chart), owner=owner, owners=_owners(c), trend=trend,
                   has_data=bool(months or worth))
+
+
+# ---------------------------------------------------------------- trends
+
+MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def month_label(m):
+    return f"{MONTH_NAMES[int(m[5:7]) - 1]} {m[:4]}" if m else ""
+
+
+templates.env.filters["monthname"] = month_label
+
+
+def _stale_accounts(c, as_of):
+    """Accounts whose statements stop more than a week before the newest data."""
+    from datetime import date as d
+    end = d.fromisoformat(as_of)
+    return [r for r in ledger.account_coverage(c) if (end - d.fromisoformat(r["last"])).days > 7]
+
+
+@app.get("/trends", response_class=HTMLResponse)
+def trends(request: Request, owner: str = ""):
+    c = conn()
+    t, fx = ledger.spending_trends(c, owner or None)
+    chart = {}
+    if t:
+        rows = [x for x in t["so_far"] if x["diff"]]
+        chart = {"cats": [x["cat"] for x in rows], "diff": [x["diff"] / 100 for x in rows]}
+    return render(request, "trends.html", t=t, owner=owner, owners=_owners(c), chart=json.dumps(chart),
+                  stale=_stale_accounts(c, t["as_of"]) if t else [], missing=sorted(fx.missing))
+
+
+@app.get("/trends/category", response_class=HTMLResponse)
+def trend_category(request: Request, name: str, owner: str = ""):
+    c = conn()
+    t, fx = ledger.category_trend(c, name, owner or None)
+    chart = {}
+    if t:
+        chart = {"months": [month_label(x["month"]) for x in t["series"]],
+                 "spent": [x["spent"] / 100 for x in t["series"]],
+                 "avg": [None if x["avg12"] is None else x["avg12"] / 100 for x in t["series"]]}
+    return render(request, "trend_category.html", t=t, category=name, owner=owner, chart=json.dumps(chart),
+                  missing=sorted(fx.missing))
 
 
 # ---------------------------------------------------------------- transactions
