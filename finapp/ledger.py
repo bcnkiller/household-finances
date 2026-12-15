@@ -69,7 +69,8 @@ def categorise(description: str, amount_minor: int, rules, type_codes: bool = Fa
     """`type_codes`: the description starts with a payment-type code (see PAYMENT_TYPE_CODES).
     Only statements that write one set it: on a card statement "BP ..." is the petrol brand."""
     d = _normalise(description)
-    code_len = _type_code_len(d) if type_codes else 0
+    code_len = _type_code_len(d) + 1 if type_codes and _type_code_len(d) else 0
+    d = f" {d} "  # so a rule can mark a word edge with a space: " ISA " is not "ENVISAGE"
     for r in rules:
         if _rule_matches(r["pattern"].upper(), d, code_len):
             return r["category_id"]

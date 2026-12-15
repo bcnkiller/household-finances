@@ -231,6 +231,12 @@ def test_payment_type_code_is_not_a_merchant(conn):
     assert cat("DD BRITISH GAS") == ids["Utilities"]
     assert cat("ATM CASH LONDON") == ids["Cash"]
     assert cat("UBER *EATS 8005928996") == ids["Eating out"]
+    # short defaults match whole words only
+    assert cat("))) BP BRENT KNOLL SERVICE") == ids["Transport"]
+    assert cat("ENVISAGE DENTAL") is None
+    assert cat("E TOURIST VISA APPLICA") is None
+    assert cat("SO MONTHLY RENT") == ids["Housing"]
+    assert cat("ISA SUBSCRIPTION") == ids["Savings & investments"]
 
 
 def test_rule_may_include_the_type_code(conn):

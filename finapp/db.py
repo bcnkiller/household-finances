@@ -104,7 +104,7 @@ DEFAULT_RULES = [
     ("NETFLIX", "Subscriptions"), ("SPOTIFY", "Subscriptions"), ("DISNEY", "Subscriptions"),
     ("AMAZON PRIME", "Subscriptions"), ("APPLE.COM", "Subscriptions"),
     ("AMAZON", "Shopping"), ("AMZN", "Shopping"),
-    ("COUNCIL TAX", "Housing"), ("MORTGAGE", "Housing"), ("RENT", "Housing"),
+    ("COUNCIL TAX", "Housing"), ("MORTGAGE", "Housing"), (" RENT ", "Housing"),
     ("BRITISH GAS", "Utilities"), ("OCTOPUS", "Utilities"), ("THAMES WATER", "Utilities"),
     ("EDP", "Utilities"), ("HYDRO", "Utilities"),
     ("BOOTS", "Health"), ("FARMACIA", "Health"),
@@ -115,7 +115,7 @@ DEFAULT_RULES = [
     ("HSBC CREDIT CARD", "Credit card payment"), ("PAYMENT - THANK YOU", "Credit card payment"),
     ("PAYMENT RECEIVED - THANK YOU", "Credit card payment"), ("HSBC BNK VSA", "Credit card payment"), ("PAGAMENTO AUTOMATICO", "Credit card payment"), ("RBC VISA", "Credit card payment"),
     ("AJ BELL", "Savings & investments"), ("A J BELL", "Savings & investments"),
-    ("ISA", "Savings & investments"),
+    (" ISA ", "Savings & investments"),
 ]
 
 
