@@ -28,6 +28,24 @@
 </div>
 {% else %}
 
+{% if trend %}{% set tt = trend.so_far_total %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2>{{ trend.month|monthname }} so far <span class="muted" style="font-weight:400">to {{ trend.as_of }}, compared with the same point in an average month</span></h2>
+    <a href="/trends{{ '?owner=' ~ owner if owner }}">All categories →</a>
+  </div>
+  {% set d = tt.spent - tt.usual_by_day %}
+  <p style="margin:0 0 12px">Spent <b>{{ tt.spent|money(base) }}</b>; usually <b>{{ tt.usual_by_day|money(base) }}</b> by day {{ trend.day }}
+    (<span class="{{ 'up' if d > 0 else 'down' }}">{{ '+' if d > 0 }}{{ d|money(base) }}</span>).
+    {% if not trend.complete %}On course for about <b>{{ tt.projected|money(base) }}</b> this month against a usual {{ tt.usual_month|money(base) }}.{% endif %}</p>
+  {% set top = trend.so_far|selectattr('diff', 'gt', 2000)|list %}
+  {% if top %}
+  <table><tr><th>Above usual</th><th class="num">So far</th><th class="num">Usual by now</th><th class="num">Difference</th></tr>
+  {% for x in top[:5] %}<tr><td><a href="/trends/category?name={{ x.cat|urlencode }}{{ '&owner=' ~ owner if owner }}">{{ x.cat }}</a></td>
+    <td class="num">{{ x.spent|money(base) }}</td><td class="num muted">{{ x.usual_by_day|money(base) }}</td>
+    <td class="num up">+{{ x.diff|money(base) }}</td></tr>{% endfor %}</table>
+  {% else %}<p class="muted" style="margin:0">No category is more than £20 above its usual level.</p>{% endif %}
+
 <div class="grid">
   <div class="card tile"><div class="label">Net worth</div><div class="value">{{ total|money(base) }}</div></div>
   {% if last %}
@@ -39,6 +57,9 @@
   {% endif %}
 </div>
 
+
+</div>
+{% endif %}
 <div class="grid2">
   <div class="card">
     <h2>Income vs spending by month</h2>

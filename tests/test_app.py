@@ -170,3 +170,45 @@ def test_amex_year_rollover():
 def test_pdf_import_reports_check(conn):
     r = ledger.import_file(conn, 1, (FX / "hsbc_card.pdf").read_bytes(), "card.pdf")
     assert r["check"]["ok"] is True and r["new"] == 5
+
+
+# ---------------------------------------------------------------- trends
+
+def _spend(conn, rows):
+    from finapp.importers import ParsedTxn
+    ledger.ingest(conn, 1, [ParsedTxn(date.fromisoformat(d), Decimal(a), desc) for d, a, desc in rows], "t", "test")
+
+
+def test_merchant_key():
+    assert ledger.merchant_key("TESCO STORES 3245 LONDON") == "TESCO STORES"
+    assert ledger.merchant_key("DELIVEROO*ORDER 88123") == "DELIVEROO ORDER"
+    assert ledger.merchant_key("12345") == "12345"
+
+
+def test_spending_trends_compares_same_point_in_month(conn):
+    rows = []
+    for m in range(1, 7):  # Jan-Jun: £50 eating out on the 5th, £100 on the 20th
+        rows += [(f"2026-{m:02d}-05", "-50", "DELIVEROO"), (f"2026-{m:02d}-20", "-100", "DELIVEROO")]
+    rows += [("2026-07-03", "-120", "DELIVEROO"), ("2026-07-10", "-5", "TESCO STORES")]  # July so far, to the 10th
+    _spend(conn, rows)
+    t, _ = ledger.spending_trends(conn)
+    assert t["as_of"] == "2026-07-10" and t["month"] == "2026-07" and not t["complete"]
+    eat = next(x for x in t["so_far"] if x["cat"] == "Eating out")
+    assert eat["spent"] == 12000 and eat["usual_by_day"] == 5000 and eat["diff"] == 7000
+    assert eat["usual_month"] == 15000 and eat["projected"] == 22000   # 120 so far + 100 usually after the 10th
+    assert t["last_month"] == "2026-06" and t["movers"][0]["cat"] == "Eating out"
+    assert t["movers"][0]["diff"] == 0 and len(t["baseline"]) == 6
+
+
+def test_category_trend_and_pages(conn):
+    _spend(conn, [("2026-05-02", "-40", "DELIVEROO 111"), ("2026-06-02", "-40", "DELIVEROO 222"),
+                  ("2026-07-02", "-90", "DELIVEROO 333"), ("2026-07-31", "-10", "TESCO STORES")])
+    t, _ = ledger.category_trend(conn, "Eating out")
+    assert [x["spent"] for x in t["series"]] == [4000, 4000, 9000]
+    assert t["series"][-1]["avg12"] == 4000 and t["last_month"] == "2026-07"
+    assert t["merchants"][0] == {"name": "DELIVEROO", "spent": 9000, "usual": 4000, "diff": 5000}
+    from finapp.web import app
+    client = TestClient(app)
+    for url in ["/", "/trends", "/trends/category?name=Eating%20out", "/trends/category?name=Nothing"]:
+        assert client.get(url).status_code == 200
+    assert "Eating out" in client.get("/trends").text

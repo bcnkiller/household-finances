@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Trends · Household finances{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between; margin-bottom:16px">
+  <h1 style="margin:0">Spending trends</h1>
+  <form method="get" class="row">
+    <label>Whose accounts
+      <select name="owner" onchange="this.form.submit()">
+        <option value="">Household (all)</option>
+        {% for o in owners %}<option {{ 'selected' if o == owner }}>{{ o }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+{% if missing %}<div class="warn">No exchange rate for {{ missing|join(', ') }} → {{ base }} yet, so those amounts are left out.
+  <a href="/currency">Add or fetch rates</a>.</div>{% endif %}
+
+{% if not t %}
+<div class="card"><p>No spending yet. <a href="/import">Import a statement</a> to see trends.</p></div>
+{% else %}{% set tt = t.so_far_total %}{% set q = '&owner=' ~ owner if owner else '' %}
+
+{% if stale %}
+<div class="warn">Newest data is {{ t.as_of }}, but {% for s in stale %}<b>{{ s.name }}</b> only runs to {{ s.last }}{{ ', ' if not loop.last }}{% endfor %}.
+  Their spending is missing from recent months, so those months look lower than they were. <a href="/import">Import newer statements</a>.</div>
+{% endif %}
+
+<p class="muted" style="margin-top:0">"Usual" is the average of the {{ t.baseline|length }} month{{ 's' if t.baseline|length != 1 }} before
+  ({{ t.baseline[-1]|monthname }} to {{ t.baseline[0]|monthname }}){% if not t.baseline %} — not enough history yet{% endif %}.</p>
+
+<div class="grid">
+  <div class="card tile"><div class="label">Spent in {{ t.month|monthname }}{% if not t.complete %} to day {{ t.day }}{% endif %}</div>
+    <div class="value">{{ tt.spent|money(base) }}</div>
+    {% set d = tt.spent - tt.usual_by_day %}
+    <div class="muted">usual by now {{ tt.usual_by_day|money(base) }} · <span class="{{ 'up' if d > 0 else 'down' }}">{{ '+' if d > 0 }}{{ d|money(base) }}</span></div></div>
+  {% if not t.complete %}
+  <div class="card tile"><div class="label">On course for (whole month)</div><div class="value">{{ tt.projected|money(base) }}</div>
+    <div class="muted">usual month {{ tt.usual_month|money(base) }}</div></div>
+  {% endif %}
+  {% if t.last_month %}{% set lt = t.last_total %}{% set d2 = lt.spent - lt.usual %}
+  <div class="card tile"><div class="label">{{ t.last_month|monthname }} (last full month)</div><div class="value">{{ lt.spent|money(base) }}</div>
+    <div class="muted">usual {{ lt.usual|money(base) }} · <span class="{{ 'up' if d2 > 0 else 'down' }}">{{ '+' if d2 > 0 }}{{ d2|money(base) }}</span></div></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>{{ t.month|monthname }} so far, by category, against an average month at day {{ t.day }}</h2>
+  <div class="legend"><span><i style="background:var(--series-2)"></i>Above usual</span><span><i style="background:var(--series-1)"></i>Below usual</span></div>
+  <div class="chart" style="height: {{ [160, 26 * (t.so_far|selectattr('diff')|list|length) + 40]|max }}px"><canvas id="diff"></canvas></div>
+  <details><summary>Table view</summary>
+  <table><tr><th>Category</th><th class="num">So far</th><th class="num">Usual by day {{ t.day }}</th><th class="num">Difference</th>
+    {% if not t.complete %}<th class="num">On course for</th>{% endif %}<th class="num">Usual month</th><th></th></tr>
+  {% for x in t.so_far %}<tr><td><a href="/trends/category?name={{ x.cat|urlencode }}{{ q }}">{{ x.cat }}</a></td>
+    <td class="num">{{ x.spent|money(base) }}</td><td class="num muted">{{ x.usual_by_day|money(base) }}</td>
+    <td class="num {{ 'up' if x.diff > 0 else 'down' if x.diff < 0 }}">{{ '+' if x.diff > 0 }}{{ x.diff|money(base) }}</td>
+    {% if not t.complete %}<td class="num">{{ x.projected|money(base) }}</td>{% endif %}
+    <td class="num muted">{{ x.usual_month|money(base) }}</td>
+    <td>{% if x.usual_month and x.projected > 1.2 * x.usual_month and x.projected - x.usual_month > 2000 %}<span class="tag over">▲ over usual</span>{% endif %}</td></tr>{% endfor %}
+  </table></details>
+</div>
+
+{% if t.last_month %}
+<div class="card">
+  <h2>Biggest changes in {{ t.last_month|monthname }} <span class="muted" style="font-weight:400">compared with the {{ t.last_baseline|length }} months before</span></h2>
+  <table><tr><th>Category</th><th class="num">{{ t.last_month|monthname }}</th><th class="num">Usual month</th><th class="num">Difference</th><th class="num">Change</th></tr>
+  {% for x in t.movers[:12] %}<tr><td><a href="/trends/category?name={{ x.cat|urlencode }}{{ q }}">{{ x.cat }}</a></td>
+    <td class="num">{{ x.spent|money(base) }}</td><td class="num muted">{{ x.usual|money(base) }}</td>
+    <td class="num {{ 'up' if x.diff > 0 else 'down' if x.diff < 0 }}">{{ '+' if x.diff > 0 }}{{ x.diff|money(base) }}</td>
+    <td class="num muted">{% if x.pct is not none %}{{ '+' if x.pct > 0 }}{{ x.pct }}%{% else %}new{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% if t.movers|length > 12 %}<p class="muted">{{ t.movers|length - 12 }} smaller changes not shown.</p>{% endif %}
+</div>
+{% endif %}
+
+<script src="/static/chart.umd.min.js"></script>
+<script>
+const D = {{ chart|safe }};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = v => new Intl.NumberFormat(undefined, {style: 'currency', currency: '{{ base }}', maximumFractionDigits: 0, signDisplay: 'exceptZero'}).format(v);
+Chart.defaults.color = css('--text-secondary');
+Chart.defaults.borderColor = css('--grid');
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+new Chart(document.getElementById('diff'), {
+  type: 'bar',
+  data: {labels: D.cats, datasets: [{label: 'Compared with usual', data: D.diff,
+    backgroundColor: D.diff.map(v => v > 0 ? css('--series-2') : css('--series-1')), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 16}]},
+  options: {responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+    interaction: {mode: 'nearest', axis: 'y', intersect: false},
+    plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => ` ${fmt(c.parsed.x)} vs usual`}}},
+    scales: {x: {ticks: {callback: fmt}}, y: {grid: {display: false}}},
+    onClick: (e, els) => { if (els.length) location.href = '/trends/category?name=' + encodeURIComponent(D.cats[els[0].index]) + '{{ q }}'; }},
+});
+</script>
+{% endif %}
+{% endblock %}

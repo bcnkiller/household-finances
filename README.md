@@ -15,6 +15,10 @@ countries and currencies: where salaries go, savings, ISAs and pensions.
 - Rules put transactions into categories; fixing one by hand can create a rule for next time.
 - Transfers between your own accounts and credit-card payments are excluded from spending.
 - Multi-currency (GBP, CAD, EUR, USD ...), reported in one base currency using monthly ECB rates.
+- **Trends**: each category this month compared with the same point in an average month (the
+  12 months before), a projection for the whole month, the biggest changes last month, and per
+  category a monthly chart with the merchants behind any change. A warning appears when an
+  account's statements stop earlier than the others, since that makes recent months look low.
 - Pensions, ISAs and investments are tracked as balance snapshots you enter (e.g. quarterly).
 
 ## Privacy
